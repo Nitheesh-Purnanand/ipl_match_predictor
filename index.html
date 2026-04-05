@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IPL Match Viewer – Team Lineups & Batting Order</title>
+  <meta name="description" content="Explore IPL match lineups: view 11 players from each team, who bats first, and who bats second, powered by historical data." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0b0e1a;
+      --bg2: #111527;
+      --surface: #161c35;
+      --surface2: #1e2645;
+      --border: rgba(255,255,255,0.08);
+      --accent-gold: #f5c518;
+      --accent-blue: #4f86f7;
+      --accent-teal: #00d4b1;
+      --accent-red: #ff4d6d;
+      --text: #e8ecf5;
+      --text-muted: #7d8aaa;
+      --radius: 16px;
+      --radius-sm: 10px;
+      --shadow: 0 8px 40px rgba(0,0,0,0.5);
+    }
+
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ─── HEADER ─────────────────────────────────────────── */
+    header {
+      background: linear-gradient(135deg, #0f1628 0%, #1a1040 50%, #0f1628 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      position: sticky; top: 0; z-index: 100;
+      backdrop-filter: blur(10px);
+    }
+    .header-inner {
+      max-width: 1200px; margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between;
+      height: 72px;
+    }
+    .logo {
+      display: flex; align-items: center; gap: 12px;
+    }
+    .logo-badge {
+      width: 42px; height: 42px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent-gold), #e06c00);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; font-weight: 800; color: #000;
+      box-shadow: 0 4px 16px rgba(245,197,24,0.35);
+    }
+    .logo-text { font-size: 1.4rem; font-weight: 700; }
+    .logo-text span { color: var(--accent-gold); }
+    .header-tag {
+      font-size: 0.8rem; color: var(--text-muted);
+      border: 1px solid var(--border); border-radius: 6px;
+      padding: 4px 10px; white-space: nowrap;
+    }
+
+    /* ─── HERO SECTION ───────────────────────────────────── */
+    .hero {
+      text-align: center; padding: 64px 24px 40px;
+      max-width: 800px; margin: 0 auto;
+    }
+    .hero h1 {
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 800; line-height: 1.15;
+      background: linear-gradient(135deg, #fff 30%, var(--accent-gold) 70%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .hero p {
+      margin-top: 16px; font-size: 1.05rem; color: var(--text-muted);
+      line-height: 1.7;
+    }
+
+    /* ─── FILTER BAR ─────────────────────────────────────── */
+    .filter-bar {
+      max-width: 960px; margin: 0 auto 40px;
+      padding: 0 24px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+    }
+    .filter-group label {
+      display: block; font-size: 0.75rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--text-muted); margin-bottom: 6px;
+    }
+    .filter-group select, .filter-group input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.92rem;
+      padding: 10px 14px;
+      outline: none;
+      cursor: pointer;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+    .filter-group select:focus,
+    .filter-group input:focus {
+      border-color: var(--accent-blue);
+      box-shadow: 0 0 0 3px rgba(79,134,247,0.12);
+    }
+    .select-wrapper { position: relative; }
+    .select-wrapper::after {
+      content: '▾'; position: absolute; right: 12px; top: 50%;
+      transform: translateY(-50%); color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    /* ─── MATCH CARDS LIST ───────────────────────────────── */
+    .matches-section {
+      max-width: 960px; margin: 0 auto; padding: 0 24px 60px;
+    }
+    .section-title {
+      font-size: 1rem; font-weight: 600; color: var(--text-muted);
+      margin-bottom: 16px; letter-spacing: 0.05em; text-transform: uppercase;
+    }
+    .match-count {
+      color: var(--accent-gold); margin-left: 6px;
+    }
+
+    .match-list {
+      display: flex; flex-direction: column; gap: 14px;
+    }
+
+    .match-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 22px;
+      cursor: pointer;
+      transition: border-color 0.2s, transform 0.15s, box-shadow 0.2s;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 16px;
+    }
+    .match-card:hover {
+      border-color: var(--accent-blue);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 24px rgba(79,134,247,0.15);
+    }
+    .match-card.active {
+      border-color: var(--accent-gold);
+      box-shadow: 0 0 0 2px rgba(245,197,24,0.2), var(--shadow);
+    }
+
+    .match-id {
+      font-size: 0.75rem; font-weight: 700; color: var(--text-muted);
+      background: var(--surface2); border-radius: 6px; padding: 4px 8px;
+      white-space: nowrap;
+    }
+    .match-teams {
+      font-size: 1rem; font-weight: 600;
+    }
+    .match-teams .vs { color: var(--text-muted); font-weight: 400; margin: 0 8px; font-size: 0.85rem; }
+    .match-meta {
+      display: flex; flex-direction: column; align-items: flex-end; gap: 4px;
+    }
+    .match-date { font-size: 0.78rem; color: var(--text-muted); }
+    .match-season {
+      font-size: 0.72rem; font-weight: 700; color: var(--accent-teal);
+      background: rgba(0,212,177,0.1); border-radius: 4px; padding: 2px 6px;
+    }
+
+    /* ─── MATCH DETAIL PANEL ─────────────────────────────── */
+    .detail-panel {
+      max-width: 960px; margin: 0 auto 60px;
+      padding: 0 24px;
+      display: none;
+    }
+    .detail-panel.visible { display: block; }
+
+    .detail-header {
+      text-align: center; margin-bottom: 32px;
+    }
+    .detail-header h2 {
+      font-size: 1.8rem; font-weight: 800;
+    }
+    .detail-header .subtitle {
+      font-size: 0.9rem; color: var(--text-muted); margin-top: 6px;
+    }
+    .detail-badges {
+      display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 14px;
+    }
+    .badge {
+      font-size: 0.78rem; font-weight: 600; border-radius: 20px;
+      padding: 5px 14px; border: 1px solid;
+    }
+    .badge-season { color: var(--accent-teal); border-color: var(--accent-teal); background: rgba(0,212,177,0.07); }
+    .badge-city { color: var(--accent-blue); border-color: var(--accent-blue); background: rgba(79,134,247,0.07); }
+    .badge-type { color: #c084fc; border-color: #c084fc; background: rgba(192,132,252,0.07); }
+    .badge-winner { color: var(--accent-gold); border-color: var(--accent-gold); background: rgba(245,197,24,0.07); }
+
+    /* Batting order banner */
+    .batting-banner {
+      display: grid; grid-template-columns: 1fr auto 1fr;
+      align-items: center; gap: 16px;
+      background: linear-gradient(135deg, #1a2440, #221840, #1a2440);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 28px;
+      margin-bottom: 28px;
+      position: relative; overflow: hidden;
+    }
+    .batting-banner::before {
+      content: ''; position: absolute; inset: 0;
+      background: radial-gradient(circle at 50% 0%, rgba(245,197,24,0.06), transparent 60%);
+      pointer-events: none;
+    }
+    .batting-team {
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .batting-team.second { text-align: right; }
+    .batting-label {
+      font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .batting-label.first { color: var(--accent-gold); }
+    .batting-label.second { color: var(--accent-blue); }
+    .batting-team-name {
+      font-size: 1.15rem; font-weight: 700;
+    }
+    .batting-icon {
+      font-size: 2rem; text-align: center;
+    }
+    .batting-arrow {
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+    }
+    .toss-info {
+      font-size: 0.7rem; color: var(--text-muted); text-align: center;
+    }
+
+    /* Teams grid */
+    .teams-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
+    }
+    @media (max-width: 640px) {
+      .teams-grid { grid-template-columns: 1fr; }
+      .batting-banner { grid-template-columns: 1fr; text-align: center; }
+      .batting-team.second { text-align: center; }
+    }
+
+    .team-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .team-card.batting-first {
+      border-color: rgba(245,197,24,0.35);
+      box-shadow: 0 0 0 1px rgba(245,197,24,0.1), inset 0 0 60px rgba(245,197,24,0.03);
+    }
+    .team-card.batting-second {
+      border-color: rgba(79,134,247,0.35);
+      box-shadow: 0 0 0 1px rgba(79,134,247,0.1), inset 0 0 60px rgba(79,134,247,0.03);
+    }
+
+    .team-header {
+      padding: 18px 22px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 14px;
+    }
+    .team-avatar {
+      width: 48px; height: 48px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem; font-weight: 800; flex-shrink: 0;
+      color: #fff;
+    }
+    .team-info h3 { font-size: 1.05rem; font-weight: 700; }
+    .team-batting-tag {
+      font-size: 0.68rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; border-radius: 4px; padding: 2px 7px; margin-top: 4px;
+      display: inline-block;
+    }
+    .tag-batting-first { background: rgba(245,197,24,0.15); color: var(--accent-gold); }
+    .tag-batting-second { background: rgba(79,134,247,0.15); color: var(--accent-blue); }
+
+    .player-list { padding: 12px 0; }
+    .player-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 9px 22px;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+      transition: background 0.15s;
+    }
+    .player-item:last-child { border-bottom: none; }
+    .player-item:hover { background: rgba(255,255,255,0.03); }
+    .player-num {
+      width: 22px; height: 22px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.68rem; font-weight: 700; flex-shrink: 0;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+    .player-name { font-size: 0.9rem; font-weight: 500; }
+    .pom-badge {
+      margin-left: auto; font-size: 0.65rem; font-weight: 700;
+      background: rgba(245,197,24,0.15); color: var(--accent-gold);
+      border-radius: 4px; padding: 2px 6px; white-space: nowrap;
+    }
+    .player-role {
+      margin-left: auto; font-size: 0.68rem;
+      color: var(--text-muted);
+    }
+
+    /* ─── NO DATA ─────────────────────────────────────────── */
+    .empty-state {
+      text-align: center; padding: 60px 20px;
+      color: var(--text-muted);
+    }
+    .empty-state .emoji { font-size: 3rem; }
+    .empty-state p { margin-top: 12px; font-size: 0.95rem; }
+
+    /* ─── LOADING ─────────────────────────────────────────── */
+    #loading {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; padding: 80px 20px;
+      gap: 16px;
+    }
+    .spinner {
+      width: 40px; height: 40px; border-radius: 50%;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent-gold);
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ─── SCROLLBAR ───────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--surface2); border-radius: 99px; }
+
+    /* ─── ANIMATIONS ──────────────────────────────────────── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .anim { animation: fadeUp 0.4s ease both; }
+    .anim-d1 { animation-delay: 0.05s; }
+    .anim-d2 { animation-delay: 0.10s; }
+    .anim-d3 { animation-delay: 0.15s; }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="header-inner">
+    <div class="logo">
+      <div class="logo-badge">🏏</div>
+      <div class="logo-text">IPL <span>Match</span> Viewer</div>
+    </div>
+    <div class="header-tag">Historical Data Explorer</div>
+  </div>
+</header>
+
+<!-- HERO -->
+<section class="hero">
+  <h1>IPL Team Lineups &amp;<br/>Batting Order</h1>
+  <p>Browse every IPL match, see the 11 players from each team, and discover which team batted first and which batted second — all from real match data.</p>
+</section>
+
+<!-- LOADING STATE -->
+<div id="loading">
+  <div class="spinner"></div>
+  <p style="color:var(--text-muted)">Loading match data…</p>
+</div>
+
+<!-- FILTER BAR (hidden until data loads) -->
+<div class="filter-bar" id="filterBar" style="display:none">
+  <div class="filter-group">
+    <label for="seasonFilter">Season</label>
+    <div class="select-wrapper">
+      <select id="seasonFilter">
+        <option value="">All Seasons</option>
+      </select>
+    </div>
+  </div>
+  <div class="filter-group">
+    <label for="teamFilter">Team</label>
+    <div class="select-wrapper">
+      <select id="teamFilter">
+        <option value="">All Teams</option>
+      </select>
+    </div>
+  </div>
+  <div class="filter-group">
+    <label for="typeFilter">Match Type</label>
+    <div class="select-wrapper">
+      <select id="typeFilter">
+        <option value="">All Types</option>
+      </select>
+    </div>
+  </div>
+  <div class="filter-group">
+    <label for="searchInput">Search Team / City</label>
+    <input type="text" id="searchInput" placeholder="e.g. Mumbai, CSK…" />
+  </div>
+</div>
+
+<!-- MATCH DETAIL PANEL -->
+<div class="detail-panel" id="detailPanel"></div>
+
+<!-- MATCHES LIST -->
+<section class="matches-section" id="matchesSection" style="display:none">
+  <p class="section-title">Matches <span class="match-count" id="matchCount"></span></p>
+  <div class="match-list" id="matchList"></div>
+</section>
+
+<script>
+// ─── TEAM COLORS ──────────────────────────────────────────────────────────────
+const TEAM_META = {
+  "Mumbai Indians":         { color: "#005DA0", emoji: "💙" },
+  "Chennai Super Kings":    { color: "#F4AC20", emoji: "💛" },
+  "Royal Challengers Bangalore": { color: "#D4002B", emoji: "❤️" },
+  "Kolkata Knight Riders":  { color: "#552683", emoji: "💜" },
+  "Sunrisers Hyderabad":    { color: "#F7620C", emoji: "🧡" },
+  "Delhi Daredevils":       { color: "#2561AE", emoji: "💙" },
+  "Delhi Capitals":         { color: "#004C93", emoji: "💙" },
+  "Kings XI Punjab":        { color: "#AA1831", emoji: "❤️" },
+  "Punjab Kings":           { color: "#AA1831", emoji: "❤️" },
+  "Rajasthan Royals":       { color: "#0057A5", emoji: "💗" },
+  "Deccan Chargers":        { color: "#F58220", emoji: "🧡" },
+  "Kochi Tuskers Kerala":   { color: "#993366", emoji: "💜" },
+  "Pune Warriors":          { color: "#1C3781", emoji: "💙" },
+  "Rising Pune Supergiants":{ color: "#6F3493", emoji: "💜" },
+  "Rising Pune Supergiant": { color: "#6F3493", emoji: "💜" },
+  "Gujarat Lions":          { color: "#00A19C", emoji: "💚" },
+  "Lucknow Super Giants":   { color: "#A9E1E8", emoji: "🩵" },
+  "Gujarat Titans":         { color: "#1C2B5E", emoji: "💙" },
+};
+function teamColor(name) { return (TEAM_META[name] || { color: "#4f86f7" }).color; }
+function teamEmoji(name) { return (TEAM_META[name] || { emoji: "🏏" }).emoji; }
+
+// ─── DELIVERIES DATA CACHE ────────────────────────────────────────────────────
+// We load deliveries.csv lazily and cache by match_id
+let deliveriesCache = null;
+let deliveriesLoading = false;
+let deliveriesCallbacks = [];
+
+async function getDeliveriesCache() {
+  if (deliveriesCache) return deliveriesCache;
+  if (deliveriesLoading) {
+    return new Promise(resolve => deliveriesCallbacks.push(resolve));
+  }
+  deliveriesLoading = true;
+  try {
+    const resp = await fetch('deliveries.csv');
+    const text = await resp.text();
+    const lines = text.trim().split('\n');
+    const headers = lines[0].split(',');
+    const idx = {
+      match_id: headers.indexOf('match_id'),
+      batting_team: headers.indexOf('batting_team'),
+      bowling_team: headers.indexOf('bowling_team'),
+      batsman: headers.indexOf('batsman') !== -1 ? headers.indexOf('batsman') : headers.indexOf('batter'),
+      bowler: headers.indexOf('bowler'),
+    };
+    const cache = {};
+    for (let i = 1; i < lines.length; i++) {
+      const row = parseCSVLine(lines[i]);
+      if (!row || row.length < 5) continue;
+      const mid = row[idx.match_id];
+      if (!cache[mid]) cache[mid] = { batting: {}, bowling: {}, batsmen: {}, bowlers: {} };
+      const bt = row[idx.batting_team], bwt = row[idx.bowling_team];
+      const batsman = row[idx.batsman], bowler = row[idx.bowler];
+      if (bt) { cache[mid].batting[bt] = true; }
+      if (bwt) { cache[mid].bowling[bwt] = true; }
+      if (batsman && bt) {
+        if (!cache[mid].batsmen[bt]) cache[mid].batsmen[bt] = {};
+        cache[mid].batsmen[bt][batsman] = true;
+      }
+      if (bowler && bwt) {
+        if (!cache[mid].bowlers[bwt]) cache[mid].bowlers[bwt] = {};
+        cache[mid].bowlers[bwt][bowler] = true;
+      }
+    }
+    deliveriesCache = cache;
+    for (const cb of deliveriesCallbacks) cb(cache);
+    deliveriesCallbacks = [];
+    return cache;
+  } catch(e) {
+    console.error('Could not load deliveries.csv', e);
+    deliveriesCache = {};
+    for (const cb of deliveriesCallbacks) cb({});
+    return {};
+  }
+}
+
+function parseCSVLine(line) {
+  const result = [];
+  let inQuote = false, cur = '';
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') { inQuote = !inQuote; }
+    else if (ch === ',' && !inQuote) { result.push(cur.trim()); cur = ''; }
+    else { cur += ch; }
+  }
+  result.push(cur.trim());
+  return result;
+}
+
+// ─── PARSE MATCHES CSV ────────────────────────────────────────────────────────
+async function loadMatches() {
+  const resp = await fetch('matches.csv');
+  const text = await resp.text();
+  const lines = text.trim().split('\n');
+  const headers = lines[0].split(',').map(h => h.trim().replace(/"/g, ''));
+  const matches = [];
+  for (let i = 1; i < lines.length; i++) {
+    const row = parseCSVLine(lines[i]);
+    const obj = {};
+    headers.forEach((h, idx) => { obj[h] = (row[idx] || '').replace(/"/g, '').trim(); });
+    matches.push(obj);
+  }
+  return matches;
+}
+
+// ─── APP STATE ────────────────────────────────────────────────────────────────
+let allMatches = [];
+let filteredMatches = [];
+let activeMatchId = null;
+
+async function init() {
+  allMatches = await loadMatches();
+  filteredMatches = [...allMatches];
+  buildFilters();
+  renderMatchList();
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('filterBar').style.display = 'grid';
+  document.getElementById('matchesSection').style.display = 'block';
+}
+
+function buildFilters() {
+  const seasons = [...new Set(allMatches.map(m => m.season))].sort();
+  const teams = [...new Set(allMatches.flatMap(m => [m.team1, m.team2]))].sort();
+  const types = [...new Set(allMatches.map(m => m.match_type))].sort();
+
+  const seasonSel = document.getElementById('seasonFilter');
+  const teamSel = document.getElementById('teamFilter');
+  const typeSel = document.getElementById('typeFilter');
+
+  seasons.forEach(s => { const o = document.createElement('option'); o.value = s; o.textContent = s; seasonSel.appendChild(o); });
+  teams.forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = t; teamSel.appendChild(o); });
+  types.forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = t; typeSel.appendChild(o); });
+
+  ['seasonFilter', 'teamFilter', 'typeFilter'].forEach(id =>
+    document.getElementById(id).addEventListener('change', applyFilters));
+  document.getElementById('searchInput').addEventListener('input', applyFilters);
+}
+
+function applyFilters() {
+  const season = document.getElementById('seasonFilter').value;
+  const team   = document.getElementById('teamFilter').value;
+  const type   = document.getElementById('typeFilter').value;
+  const search = document.getElementById('searchInput').value.toLowerCase();
+
+  filteredMatches = allMatches.filter(m => {
+    if (season && m.season !== season) return false;
+    if (team && m.team1 !== team && m.team2 !== team) return false;
+    if (type && m.match_type !== type) return false;
+    if (search) {
+      const haystack = [m.team1, m.team2, m.city, m.venue].join(' ').toLowerCase();
+      if (!haystack.includes(search)) return false;
+    }
+    return true;
+  });
+  renderMatchList();
+}
+
+function renderMatchList() {
+  const list = document.getElementById('matchList');
+  document.getElementById('matchCount').textContent = `(${filteredMatches.length})`;
+  list.innerHTML = '';
+
+  if (filteredMatches.length === 0) {
+    list.innerHTML = `<div class="empty-state"><div class="emoji">🔍</div><p>No matches found. Try adjusting filters.</p></div>`;
+    return;
+  }
+
+  filteredMatches.forEach(m => {
+    const card = document.createElement('div');
+    card.className = 'match-card' + (m.id === activeMatchId ? ' active' : '');
+    card.id = 'card-' + m.id;
+    card.innerHTML = `
+      <div class="match-id">#${m.id}</div>
+      <div class="match-teams">
+        ${escHtml(m.team1)} <span class="vs">vs</span> ${escHtml(m.team2)}
+      </div>
+      <div class="match-meta">
+        <span class="match-date">${escHtml(m.date)} • ${escHtml(m.city)}</span>
+        <span class="match-season">${escHtml(m.season)}</span>
+      </div>
+    `;
+    card.addEventListener('click', () => selectMatch(m));
+    list.appendChild(card);
+  });
+}
+
+async function selectMatch(m) {
+  // Update active state
+  if (activeMatchId) {
+    const prev = document.getElementById('card-' + activeMatchId);
+    if (prev) prev.classList.remove('active');
+  }
+  activeMatchId = m.id;
+  const cur = document.getElementById('card-' + m.id);
+  if (cur) cur.classList.add('active');
+
+  // Show loading in detail panel
+  const panel = document.getElementById('detailPanel');
+  panel.innerHTML = `<div style="text-align:center;padding:40px"><div class="spinner" style="margin:0 auto"></div></div>`;
+  panel.classList.add('visible');
+  panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  // Load deliveries
+  const cache = await getDeliveriesCache();
+  const matchData = cache[m.id] || {};
+
+  renderDetail(m, matchData);
+}
+
+function renderDetail(m, matchData) {
+  // Determine batting first / second
+  // If toss_winner chose 'bat' → toss winner bats first
+  // If toss_winner chose 'field' → the OTHER team bats first
+  let battingFirst, battingSecond;
+  if (m.toss_decision === 'bat') {
+    battingFirst  = m.toss_winner;
+    battingSecond = (m.toss_winner === m.team1) ? m.team2 : m.team1;
+  } else {
+    // toss winner chose to field → other team bats
+    battingFirst  = (m.toss_winner === m.team1) ? m.team2 : m.team1;
+    battingSecond = m.toss_winner;
+  }
+
+  // Get players from deliveries
+  const team1Batsmen = matchData.batsmen ? (matchData.batsmen[m.team1] || {}) : {};
+  const team1Bowlers = matchData.bowlers ? (matchData.bowlers[m.team2] || {}) : {};  // bowlers vs team1 bat = team2
+  const team2Batsmen = matchData.batsmen ? (matchData.batsmen[m.team2] || {}) : {};
+  const team2Bowlers = matchData.bowlers ? (matchData.bowlers[m.team1] || {}) : {};
+
+  // Build unique player sets per team
+  const team1Players = [...new Set([
+    ...Object.keys(team1Batsmen),
+    ...Object.keys(matchData.bowlers ? (matchData.bowlers[m.team1] || {}) : {})
+  ])];
+  const team2Players = [...new Set([
+    ...Object.keys(team2Batsmen),
+    ...Object.keys(matchData.bowlers ? (matchData.bowlers[m.team2] || {}) : {})
+  ])];
+
+  // Pad or trim to 11
+  const t1 = pad11(team1Players);
+  const t2 = pad11(team2Players);
+
+  const panel = document.getElementById('detailPanel');
+  panel.innerHTML = `
+    <div class="detail-header anim">
+      <h2>${escHtml(m.team1)} <span style="color:var(--text-muted);font-weight:400;font-size:1.2rem">vs</span> ${escHtml(m.team2)}</h2>
+      <p class="subtitle">${escHtml(m.venue || '')}</p>
+      <div class="detail-badges">
+        <span class="badge badge-season">Season ${escHtml(m.season)}</span>
+        ${m.city ? `<span class="badge badge-city">📍 ${escHtml(m.city)}</span>` : ''}
+        <span class="badge badge-type">${escHtml(m.match_type)}</span>
+        ${m.winner && m.winner !== 'NA' ? `<span class="badge badge-winner">🏆 Winner: ${escHtml(m.winner)}</span>` : ''}
+      </div>
+    </div>
+
+    <div class="batting-banner anim anim-d1">
+      <div class="batting-team">
+        <span class="batting-label first">🏏 Batting First</span>
+        <span class="batting-team-name">${escHtml(battingFirst)}</span>
+      </div>
+      <div class="batting-arrow">
+        <div class="batting-icon">⚡</div>
+        <div class="toss-info">
+          ${escHtml(m.toss_winner)} won the toss<br/>and chose to <strong>${escHtml(m.toss_decision)}</strong>
+        </div>
+      </div>
+      <div class="batting-team second">
+        <span class="batting-label second">🛡️ Batting Second</span>
+        <span class="batting-team-name">${escHtml(battingSecond)}</span>
+      </div>
+    </div>
+
+    <div class="teams-grid anim anim-d2">
+      ${renderTeamCard(m.team1, t1, m, battingFirst, battingSecond)}
+      ${renderTeamCard(m.team2, t2, m, battingFirst, battingSecond)}
+    </div>
+
+    ${m.player_of_match && m.player_of_match !== 'NA' ? `
+      <div style="text-align:center;margin-top:24px;padding:16px;background:var(--surface);border-radius:var(--radius);border:1px solid rgba(245,197,24,0.2)" class="anim anim-d3">
+        <span style="color:var(--text-muted);font-size:0.8rem;text-transform:uppercase;letter-spacing:0.08em">⭐ Player of the Match</span><br/>
+        <span style="font-size:1.2rem;font-weight:700;color:var(--accent-gold)">${escHtml(m.player_of_match)}</span>
+        ${m.result !== 'NA' && m.result_margin !== 'NA' ? `<br/><span style="font-size:0.82rem;color:var(--text-muted)">Won by ${escHtml(m.result_margin)} ${escHtml(m.result)}</span>` : ''}
+      </div>
+    ` : ''}
+  `;
+}
+
+function renderTeamCard(teamName, players, m, battingFirst, battingSecond) {
+  const isBattingFirst  = teamName === battingFirst;
+  const isBattingSecond = teamName === battingSecond;
+  const cardClass = isBattingFirst ? 'batting-first' : 'batting-second';
+  const tagClass  = isBattingFirst ? 'tag-batting-first' : 'tag-batting-second';
+  const tagLabel  = isBattingFirst ? '🏏 Batting First' : '🛡️ Batting Second';
+  const color = teamColor(teamName);
+  const emoji = teamEmoji(teamName);
+
+  const playerRows = players.map((p, i) => {
+    const isPOM = p === m.player_of_match;
+    return `
+      <div class="player-item">
+        <div class="player-num">${i + 1}</div>
+        <div class="player-name">${escHtml(p || '—')}</div>
+        ${isPOM ? '<span class="pom-badge">⭐ POM</span>' : (p ? '' : '')}
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <div class="team-card ${cardClass}">
+      <div class="team-header">
+        <div class="team-avatar" style="background:${color}22;border:2px solid ${color}55">
+          <span style="font-size:1.5rem">${emoji}</span>
+        </div>
+        <div class="team-info">
+          <h3>${escHtml(teamName)}</h3>
+          <span class="team-batting-tag ${tagClass}">${tagLabel}</span>
+        </div>
+      </div>
+      <div class="player-list">${playerRows}</div>
+    </div>
+  `;
+}
+
+function pad11(players) {
+  const out = players.filter(Boolean).slice(0, 11);
+  while (out.length < 11) out.push('');
+  return out;
+}
+
+function escHtml(s) {
+  if (!s) return '';
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ─── BOOT ─────────────────────────────────────────────────────────────────────
+init().catch(e => {
+  document.getElementById('loading').innerHTML = `<p style="color:var(--accent-red)">Error loading data: ${e.message}</p>`;
+});
+</script>
+</body>
+</html>
